@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garage Exposure Estimator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f11;
+    --surface: #17191d;
+    --surface2: #1e2126;
+    --border: #2a2e38;
+    --accent: #e8533a;
+    --accent2: #f0a13a;
+    --safe: #3db87a;
+    --warn: #f0a13a;
+    --danger: #e8533a;
+    --text: #e8e6de;
+    --muted: #7a7e8a;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  header h1 {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  header span {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    min-height: calc(100vh - 65px);
+  }
+
+  .inputs-panel {
+    border-right: 1px solid var(--border);
+    padding: 28px 28px;
+    overflow-y: auto;
+  }
+
+  .outputs-panel {
+    padding: 28px 32px;
+    background: var(--bg);
+  }
+
+  .section {
+    margin-bottom: 28px;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-family: var(--mono);
+  }
+
+  .field label .val {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+  }
+
+  input[type=number] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input[type=number]:focus { border-color: var(--accent); }
+
+  .checkbox-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .checkbox-item input[type=checkbox] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .checkbox-item span {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text);
+  }
+
+  .checkbox-item small {
+    font-size: 10px;
+    color: var(--muted);
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* outputs */
+  .gauge-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .gauge-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .gauge-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent));
+  }
+
+  .gauge-card .metric-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .gauge-card .metric-value {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .gauge-card .metric-unit {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .pollutant-table {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .pollutant-table thead tr {
+    background: var(--surface2);
+  }
+
+  .pollutant-table th, .pollutant-table td {
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pollutant-table th {
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 400;
+  }
+
+  .pollutant-table tr:last-child td { border-bottom: none; }
+
+  .status-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-family: var(--mono);
+  }
+
+  .status-safe   { background: rgba(61,184,122,0.15); color: #3db87a; }
+  .status-warn   { background: rgba(240,161,58,0.15); color: #f0a13a; }
+  .status-danger { background: rgba(232,83,58,0.15);  color: #e8533a; }
+
+  .bar-container {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    margin-top: 5px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+
+  .interpretation-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+
+  .interpretation-box h3 {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .interpretation-box p {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+    font-weight: 300;
+  }
+
+  .caveat-box {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--warn);
+    border-radius: 0 8px 8px 0;
+    padding: 14px 16px;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.6;
+    font-family: var(--mono);
+  }
+
+  .vent-presets {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .preset-btn {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 5px 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+    .inputs-panel { border-right: none; border-bottom: 1px solid var(--border); }
+    .gauge-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Garage Exposure Estimator</h1>
+  <span>box-model · inhalation dose · order-of-magnitude</span>
+</header>
+
+<div class="layout">
+  <!-- INPUTS -->
+  <div class="inputs-panel">
+
+    <div class="section">
+      <div class="section-label">Garage dimensions</div>
+      <div class="field">
+        <label>Length (ft) <span class="val" id="lbl-len">20</span></label>
+        <input type="range" id="r-len" min="10" max="40" step="1" value="20" oninput="update()">
+      </div>
+      <div class="field">
+        <label>Width (ft) <span class="val" id="lbl-wid">20</span></label>
+        <input type="range" id="r-wid" min="10" max="40" step="1" value="20" oninput="update()">
+      </div>
+      <div class="field">
+        <label>Height (ft) <span class="val" id="lbl-hgt">9</span></label>
+        <input type="range" id="r-hgt" min="7" max="14" step="0.5" value="9" oninput="update()">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Ventilation</div>
+      <div class="vent-presets">
+        <button class="preset-btn" onclick="setACH(0.3,'Closed')">Closed</button>
+        <button class="preset-btn active" onclick="setACH(0.5,'Window')">Window</button>
+        <button class="preset-btn" onclick="setACH(3,'Door open')">Door open</button>
+        <button class="preset-btn" onclick="setACH(8,'Both doors')">Both doors</button>
+      </div>
+      <div class="field">
+        <label>Air changes / hr (ACH) <span class="val" id="lbl-ach">0.5</span></label>
+        <input type="range" id="r-ach" min="0.1" max="15" step="0.1" value="0.5" oninput="update()">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Active sources</div>
+      <div class="checkbox-row">
+        <label class="checkbox-item">
+          <input type="checkbox" id="src-exhaust" checked onchange="update()">
+          <div>
+            <span>Engine idling / exhaust</span>
+            <small>CO ~5 g/min · NOₓ ~0.05 g/min</small>
+          </div>
+        </label>
+        <label class="checkbox-item">
+          <input type="checkbox" id="src-spray" checked onchange="update()">
+          <div>
+            <span>Aerosol spray cans</span>
+            <small>VOC ~2 g per 5-min event · 3 events/hr</small>
+          </div>
+        </label>
+        <label class="checkbox-item">
+          <input type="checkbox" id="src-weld" checked onchange="update()">
+          <div>
+            <span>Welding / grinding</span>
+            <small>PM₂.₅ ~5 mg/min · metal fumes</small>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Exposure parameters</div>
+      <div class="field">
+        <label>Session duration (hrs) <span class="val" id="lbl-dur">6</span></label>
+        <input type="range" id="r-dur" min="0.5" max="12" step="0.5" value="6" oninput="update()">
+      </div>
+      <div class="field">
+        <label>People in space <span class="val" id="lbl-ppl">2</span></label>
+        <input type="range" id="r-ppl" min="1" max="4" step="1" value="2" oninput="update()">
+      </div>
+      <div class="field">
+        <label>Activity level</label>
+        <select id="sel-activity" onchange="update()" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;outline:none;">
+          <option value="0.5">Light (standing, reaching) · 0.5 m³/hr</option>
+          <option value="1.0" selected>Moderate (active repair work) · 1.0 m³/hr</option>
+          <option value="1.5">Heavy (lifting, grinding hard) · 1.5 m³/hr</option>
+        </select>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- OUTPUTS -->
+  <div class="outputs-panel">
+
+    <div class="gauge-row">
+      <div class="gauge-card" style="--card-accent: #e8533a;">
+        <div class="metric-label">Garage volume</div>
+        <div class="metric-value" id="out-vol">3600</div>
+        <div class="metric-unit">ft³&nbsp;(≈ <span id="out-vol-m3">102</span> m³)</div>
+      </div>
+      <div class="gauge-card" style="--card-accent: #f0a13a;">
+        <div class="metric-label">CO steady-state conc.</div>
+        <div class="metric-value" id="out-co-ppm">—</div>
+        <div class="metric-unit">ppm&nbsp;·&nbsp;OSHA limit: 50 ppm (8hr TWA)</div>
+      </div>
+      <div class="gauge-card" style="--card-accent: #b06fff;">
+        <div class="metric-label">VOC (benzene-equiv.) conc.</div>
+        <div class="metric-value" id="out-voc-ppm">—</div>
+        <div class="metric-unit">ppm&nbsp;·&nbsp;OSHA limit: 1 ppm</div>
+      </div>
+      <div class="gauge-card" style="--card-accent: #3db87a;">
+        <div class="metric-label">PM₂.₅ steady-state conc.</div>
+        <div class="metric-value" id="out-pm-ugm3">—</div>
+        <div class="metric-unit">µg/m³&nbsp;·&nbsp;EPA 24hr: 35 µg/m³</div>
+      </div>
+    </div>
+
+    <table class="pollutant-table">
+      <thead>
+        <tr>
+          <th>Pollutant</th>
+          <th>Est. conc.</th>
+          <th>Limit</th>
+          <th>% of limit</th>
+          <th>Status</th>
+          <th>Inhaled dose</th>
+        </tr>
+      </thead>
+      <tbody id="tbl-body"></tbody>
+    </table>
+
+    <div class="interpretation-box">
+      <h3>Interpretation</h3>
+      <p id="out-interp">Adjust inputs to see results.</p>
+    </div>
+
+    <div class="caveat-box">
+      ⚠ MODEL CAVEATS: Assumes uniform mixing (box model) — actual concentrations near sources will be higher. Emission rates are literature estimates, not measurements. CO conversion uses MW=28 g/mol at STP. ACH for a partially-open window is highly uncertain (±50%). Dose is inhalation only — dermal and ingestion routes ignored. This tool produces order-of-magnitude estimates for reasoning, not regulatory compliance assessments.
+    </div>
+
+  </div>
+</div>
+
+<script>
+// Emission rates (all converted to g/min internally)
+const SOURCES = {
+  exhaust: { co_gmin: 5.0, nox_gmin: 0.05, voc_gmin: 0.1, pm_gmin: 0.003 },
+  spray:   { voc_gmin: 2.0 * 3 / 60, co_gmin: 0, nox_gmin: 0 },  // 3 events/hr = 2g*3/60 per min
+  weld:    { pm_gmin: 0.005, co_gmin: 0.02, voc_gmin: 0, nox_gmin: 0 }
+};
+
+// Limits: [value, unit_label, pollutant_label]
+const LIMITS = {
+  co:  { ppm: 50,   label: 'CO (OSHA 8hr TWA)',    mw: 28 },
+  voc: { ppm: 1,    label: 'VOC/benzene (OSHA)',    mw: 78 },
+  nox: { ppm: 25,   label: 'NOₓ (NIOSH ceiling)',  mw: 46 },
+  pm:  { ugm3: 35,  label: 'PM₂.₅ (EPA 24hr)',     mw: null }
+};
+
+function gmin_to_ppm(gmin, mw, vol_m3, ach) {
+  // Steady-state box model: C = E / (Q) where Q = ACH * V_m3 / 60 m3/min
+  // E in g/min → mg/min * 1000; C in mg/m3 → ppm via mw
+  const Q_m3min = ach * vol_m3 / 60;
+  const C_mgm3 = (gmin * 1000) / Q_m3min;
+  const C_ppm = (C_mgm3 / mw) * (22.4 / 1000) * (298/273) * 1000;
+  return C_ppm;
+}
+
+function gmin_to_ugm3(gmin, vol_m3, ach) {
+  const Q_m3min = ach * vol_m3 / 60;
+  return (gmin * 1e6) / Q_m3min;
+}
+
+function setACH(val, name) {
+  document.getElementById('r-ach').value = val;
+  document.querySelectorAll('.preset-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.trim() === name);
+  });
+  update();
+}
+
+function update() {
+  const L = +document.getElementById('r-len').value;
+  const W = +document.getElementById('r-wid').value;
+  const H = +document.getElementById('r-hgt').value;
+  const ach = +document.getElementById('r-ach').value;
+  const dur = +document.getElementById('r-dur').value;
+  const ppl = +document.getElementById('r-ppl').value;
+  const br = +document.getElementById('sel-activity').value;
+
+  document.getElementById('lbl-len').textContent = L;
+  document.getElementById('lbl-wid').textContent = W;
+  document.getElementById('lbl-hgt').textContent = H;
+  document.getElementById('lbl-ach').textContent = ach.toFixed(1);
+  document.getElementById('lbl-dur').textContent = dur;
+  document.getElementById('lbl-ppl').textContent = ppl;
+
+  const vol_ft3 = L * W * H;
+  const vol_m3 = vol_ft3 * 0.0283168;
+  document.getElementById('out-vol').textContent = vol_ft3.toLocaleString();
+  document.getElementById('out-vol-m3').textContent = vol_m3.toFixed(0);
+
+  // Sum emissions from active sources
+  let E = { co: 0, nox: 0, voc: 0, pm: 0 };
+  if (document.getElementById('src-exhaust').checked) {
+    E.co  += SOURCES.exhaust.co_gmin;
+    E.nox += SOURCES.exhaust.nox_gmin;
+    E.voc += SOURCES.exhaust.voc_gmin;
+    E.pm  += SOURCES.exhaust.pm_gmin;
+  }
+  if (document.getElementById('src-spray').checked) {
+    E.voc += SOURCES.spray.voc_gmin;
+  }
+  if (document.getElementById('src-weld').checked) {
+    E.pm  += SOURCES.weld.pm_gmin;
+    E.co  += SOURCES.weld.co_gmin;
+  }
+
+  // Concentrations
+  const co_ppm   = gmin_to_ppm(E.co,  28, vol_m3, ach);
+  const nox_ppm  = gmin_to_ppm(E.nox, 46, vol_m3, ach);
+  const voc_ppm  = gmin_to_ppm(E.voc, 78, vol_m3, ach);
+  const pm_ugm3  = gmin_to_ugm3(E.pm, vol_m3, ach);
+
+  document.getElementById('out-co-ppm').textContent   = co_ppm  > 0 ? co_ppm.toFixed(0)  : '0';
+  document.getElementById('out-voc-ppm').textContent  = voc_ppm > 0 ? voc_ppm.toFixed(1)  : '0';
+  document.getElementById('out-pm-ugm3').textContent  = pm_ugm3 > 0 ? pm_ugm3.toFixed(0) : '0';
+
+  // Per-person inhaled dose (mg) = C_mg/m3 * BR_m3/hr * dur_hrs
+  const co_mgm3  = co_ppm  * 28  / (22.4 / 1000 * 1000) * (273/298);
+  const voc_mgm3 = voc_ppm * 78  / (22.4 / 1000 * 1000) * (273/298);
+  const nox_mgm3 = nox_ppm * 46  / (22.4 / 1000 * 1000) * (273/298);
+
+  const dose_co  = co_mgm3  * br * dur;
+  const dose_voc = voc_mgm3 * br * dur;
+  const dose_nox = nox_mgm3 * br * dur;
+  const dose_pm  = (pm_ugm3 / 1000) * br * dur;
+
+  // Table
+  function statusLabel(frac) {
+    if (frac < 0.5) return '<span class="status-pill status-safe">Below limit</span>';
+    if (frac < 1.0) return '<span class="status-pill status-warn">Approaching</span>';
+    return '<span class="status-pill status-danger">Exceeds limit</span>';
+  }
+  function barColor(frac) {
+    if (frac < 0.5) return 'var(--safe)';
+    if (frac < 1.0) return 'var(--warn)';
+    return 'var(--danger)';
+  }
+  function row(name, conc, limit, unit, dose, doseUnit) {
+    const frac = Math.min(conc / limit, 2);
+    const pct  = Math.min(frac * 100, 200).toFixed(0);
+    const col  = barColor(frac);
+    return `<tr>
+      <td style="color:var(--text)">${name}</td>
+      <td style="font-family:var(--mono)">${conc.toFixed(conc<10?2:0)} ${unit}</td>
+      <td style="font-family:var(--mono);color:var(--muted)">${limit} ${unit}</td>
+      <td>
+        <div style="font-family:var(--mono);font-size:11px;margin-bottom:3px">${pct}%</div>
+        <div class="bar-container"><div class="bar-fill" style="width:${Math.min(pct,100)}%;background:${col}"></div></div>
+      </td>
+      <td>${statusLabel(frac)}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--muted)">${dose.toFixed(1)} ${doseUnit}/person</td>
+    </tr>`;
+  }
+
+  document.getElementById('tbl-body').innerHTML =
+    row('CO',      co_ppm,  50,  'ppm',    dose_co,  'mg') +
+    row('VOC',     voc_ppm,  1,  'ppm',    dose_voc, 'mg') +
+    row('NOₓ',    nox_ppm, 25,  'ppm',    dose_nox, 'mg') +
+    row('PM₂.₅',  pm_ugm3, 35,  'µg/m³', dose_pm,  'mg');
+
+  // Interpretation text
+  let msgs = [];
+  const worstFrac = Math.max(co_ppm/50, voc_ppm/1, nox_ppm/25, pm_ugm3/35);
+
+  if (E.co === 0 && E.voc === 0 && E.pm === 0) {
+    msgs.push("No sources selected. Enable sources to see estimated concentrations.");
+  } else if (worstFrac > 1.5) {
+    msgs.push(`⚠ Estimated concentrations are significantly above occupational limits for a ${dur}-hour session with this ventilation. The box model likely underestimates near-source concentrations. Consider: running the engine outdoors, opening the door during spray use, or using an N95 respirator and nitrile gloves.`);
+  } else if (worstFrac > 0.5) {
+    msgs.push(`Concentrations are approaching occupational limits for some pollutants. With ${ppl} ${ppl>1?'people':'person'} and a ${dur}-hr session, inhaled dose accumulates meaningfully. Improving ventilation (opening the door) would reduce concentrations by ~6–20×.`);
+  } else {
+    msgs.push(`Estimated concentrations are below occupational limits under these conditions. Ventilation appears adequate relative to the active sources. Note that near-source concentrations (e.g. directly in welding fume) are much higher than the room average this model estimates.`);
+  }
+
+  if (ppl > 1) {
+    msgs.push(` With ${ppl} people, the model still assumes the same total emission rate — each person receives the same per-person dose, but the room concentration is unaffected by headcount in a well-mixed model.`);
+  }
+
+  document.getElementById('out-interp').textContent = msgs.join('');
+}
+
+update();
+</script>
+</body>
+</html>
